@@ -948,6 +948,28 @@ function renderBlock(block: StoredBlock, site: SiteRenderContext, bag: Collector
       return renderStoryBeforeAfter(p, site, bag)
     case 'TrustStrip':
       return renderTrustStrip(p, site, bag)
+    case 'ContactDetails': {
+      const hours = (p.hours as { day: string; hours: string }[] | undefined) ?? []
+      const hasContact = !!(p.address || p.email || p.phone)
+      return wrapSection([
+        p.heading ? h('h2', String(p.heading)) : null,
+        h('div', { class: 'contact' }, [
+          hasContact
+            ? h('address', [
+                p.address ? h('div', String(p.address)) : null,
+                p.phone ? h('div', [h('a', { href: 'tel:' + String(p.phone).replace(/ /g, '') }, String(p.phone))]) : null,
+                p.email ? h('div', [h('a', { href: 'mailto:' + String(p.email) }, String(p.email))]) : null,
+              ])
+            : null,
+          hours.length
+            ? h('table', { class: 'hours' }, [
+                h('caption', 'Opening hours'),
+                h('tbody', hours.map((row) => h('tr', [h('th', { scope: 'row' }, row.day), h('td', row.hours)]))),
+              ])
+            : null,
+        ]),
+      ], p)
+    }
     case 'CustomHtml': {
       // Never run in a builder preview: the preview shares the builder's origin and session.
       if (site.preview) return wrapSection(h('p', { class: 'preview-note' }, site.customCode ? `Custom HTML${p.label ? `: ${String(p.label)}` : ''}. It runs on the published page, not in the preview.` : 'Custom HTML is turned off in Settings › Checks and code.'), p)
