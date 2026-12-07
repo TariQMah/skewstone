@@ -621,6 +621,55 @@ http {
     expect(withNote.html).toContain('Editor note')
   })
 
+  it('renders contact details with an address block and an opening-hours table', async () => {
+    const doc = emptyPageDoc('Visit us')
+    doc.blocks = [
+      {
+        id: 'b_contact1',
+        type: 'ContactDetails',
+        v: 1,
+        props: {
+          heading: 'Visit us',
+          address: '12 High Street, Anytown AB1 2CD',
+          phone: '01234 567890',
+          email: 'hello@example.org',
+          hours: [
+            { day: 'Monday to Friday', hours: '9am to 5pm' },
+            { day: 'Saturday', hours: '10am to 2pm' },
+            { day: 'Sunday', hours: 'Closed' },
+          ],
+        },
+      },
+    ]
+    const rendered = await renderPageHtml({ doc, pageId: 'pg_visit', versionId: 'ver_1', path: '/visit-us', site: site() })
+    expect(rendered.html).toContain('<h2>Visit us</h2>')
+    expect(rendered.html).toContain('<address>')
+    expect(rendered.html).toContain('12 High Street, Anytown AB1 2CD')
+    expect(rendered.html).toContain('href="tel:01234567890"')
+    expect(rendered.html).toContain('01234 567890')
+    expect(rendered.html).toContain('href="mailto:hello@example.org"')
+    expect(rendered.html).toContain('<table class="hours">')
+    expect(rendered.html).toContain('<caption>Opening hours</caption>')
+    expect(rendered.html).toContain('<th scope="row">Monday to Friday</th>')
+    expect(rendered.html).toContain('<td>9am to 5pm</td>')
+    expect(rendered.html).toContain('<td>Closed</td>')
+
+    const hoursOnly = emptyPageDoc('Opening hours')
+    hoursOnly.blocks = [
+      {
+        id: 'b_hours1',
+        type: 'ContactDetails',
+        v: 1,
+        props: {
+          hours: [{ day: 'Monday to Friday', hours: '9am to 5pm' }],
+        },
+      },
+    ]
+    const hoursRendered = await renderPageHtml({ doc: hoursOnly, pageId: 'pg_hours', versionId: 'ver_1', path: '/opening-hours', site: site() })
+    expect(hoursRendered.html).toContain('<table class="hours">')
+    expect(hoursRendered.html).not.toContain('<address>')
+  })
+
   it('hides a match banner after its end date and renders a before-and-after story', async () => {
     const doc = emptyPageDoc('Story')
     doc.blocks = [
