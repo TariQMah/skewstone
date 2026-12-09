@@ -1681,6 +1681,13 @@ function renderMobileNav(site: SiteRenderContext, bag: Collector): VNode | null 
   ])
 }
 
+/** The site-relative URL a logo is served from: the SVG itself, or the widest raster rendition. */
+function logoSrcPath(id: string, entry: MediaCatalogEntry): string {
+  if (entry.kind === 'svg' || entry.mime === 'image/svg+xml') return `/media/${id}.svg`
+  const widths = widthsForMedia(entry)
+  return `/media/${id}-${widths[widths.length - 1] ?? 320}.webp`
+}
+
 function logoOrName(site: SiteRenderContext, bag: Collector, opts: { dark?: boolean } = {}): VNode | string {
   const dark = !!opts.dark
   const darkId = site.brand?.logoDarkMediaId
@@ -1699,7 +1706,7 @@ function logoOrName(site: SiteRenderContext, bag: Collector, opts: { dark?: bool
   if (entry.kind === 'svg' || entry.mime === 'image/svg+xml') {
     return h('img', {
       class: className,
-      src: `/media/${id}.svg`,
+      src: logoSrcPath(id, entry),
       alt,
       width: box.width,
       height: box.height,
@@ -1707,10 +1714,9 @@ function logoOrName(site: SiteRenderContext, bag: Collector, opts: { dark?: bool
     })
   }
   const widths = widthsForMedia(entry)
-  const srcW = widths[widths.length - 1] ?? 320
   return h('img', {
     class: className,
-    src: `/media/${id}-${srcW}.webp`,
+    src: logoSrcPath(id, entry),
     srcset: widths.map((w) => `/media/${id}-${w}.webp ${w}w`).join(', '),
     sizes: '(max-width: 1023px) 134px, 224px',
     alt,
@@ -1781,6 +1787,39 @@ function faviconTags(site: SiteRenderContext): string {
   return `<link rel="icon" href="/favicon.png" type="image/png">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   `
+}
+
+/** The brand logo as an absolute URL for structured data. None without a site origin, the same as the page `url`. */
+function brandLogoUrl(site: SiteRenderContext, bag: Collector): string | null {
+  const origin = site.origin?.trim()
+  const id = site.brand?.logoMediaId
+  if (!origin || !id) return null
+  const entry = site.media[id]
+  if (!entry || entry.kind === 'video' || entry.kind === 'document' || entry.kind === 'font') return null
+  bag.media.add(id)
+  return publicUrl(origin, logoSrcPath(id, entry))
+}
+
+function organizationJsonLd(site: SiteRenderContext, bag: Collector): string {
+  const name = (site.name ?? '').trim()
+  const origin = site.origin?.trim() || null
+  const url = origin ? publicUrl(origin, '/') : ''
+  const logo = brandLogoUrl(site, bag) ?? ''
+  if (!name && !url && !logo) return ''
+  const data: Record<string, string> = {
+    '@context': 'https://schema.org',
+    '@type': 'Organization',
+  }
+  if (name) data.name = name
+  if (url) data.url = url
+  if (logo) data.logo = logo
+  const json = JSON.stringify(data)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029')
+  return `<script type="application/ld+json">${json}</script>`
 }
 
 function renderShell(doc: PageDoc, site: SiteRenderContext, bag: Collector): VNode {
@@ -2263,6 +2302,7 @@ export async function renderPageHtml(input: {
   const ogImage = imageId ? publicUrl(site.origin, `/media/${imageId}-${ogW}.webp`) : ''
   const analytics = trackingNeedsScript(site.tracking)
   const preload = doc.blocks[0]?.type === 'Hero' || doc.blocks[0]?.type === 'VideoHero' ? firstHeroPreload(doc.blocks[0] as StoredBlock, site) : ''
+  const jsonLd = input.path === '/' ? organizationJsonLd(site, bag) : ''
   const pluginHead = emitPluginHead(doc, site)
   const html = `<!DOCTYPE html>
 <html lang="en">
@@ -2277,7 +2317,7 @@ export async function renderPageHtml(input: {
   ${ogImage ? `<meta property="og:image" content="${escapeHtml(ogImage)}">` : ''}
   <meta property="og:title" content="${escapeHtml(title)}">
   ${description ? `<meta property="og:description" content="${escapeHtml(description)}">\n  ` : ''}<meta name="twitter:card" content="${ogImage ? 'summary_large_image' : 'summary'}">
-  ${pluginHead}<style>${css}</style>
+  ${jsonLd ? `${jsonLd}\n  ` : ''}${pluginHead}<style>${css}</style>
   ${headHtml ? headHtml + '\n  ' : ''}${preload}
 </head>
 <body>

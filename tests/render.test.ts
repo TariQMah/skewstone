@@ -347,7 +347,9 @@ http {
       pageId: 'pg_home',
       versionId: 'ver_1',
       path: '/',
+      // No origin: the home page's Organization JSON-LD names the light logo, but only when there is an origin.
       site: site({
+        origin: null,
         brand: { ...defaultBrandDoc(), logoMediaId: logoId, logoDarkMediaId: darkId },
         header,
         media: { [logoId]: entry(logoId), [darkId]: entry(darkId) },
