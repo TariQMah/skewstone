@@ -873,7 +873,7 @@ export const ContactDetails = defineBlock({
     useWhen: 'Visitors need to visit, call or email, for example on a contact or visit page.',
     pairsWith: ['CallToAction', 'FAQ', 'Embed'],
     avoidWhen: 'The page already shows contact details, for example in the footer, and has nothing new to add.',
-    fields: 'optional heading, address, phone and email, plus a list of opening-hours rows with a day and hours.',
+    fields: 'optional heading, address, phone, email and a list of opening-hours rows, each with a day and hours.',
     good: {
       note: 'Real contact details and hours people can act on.',
       props: { heading: 'Visit us', address: '12 High Street, Anytown AB1 2CD', phone: '01234 567890', email: 'hello@example.org', hours: [{ day: 'Monday to Friday', hours: '9am to 5pm' }, { day: 'Saturday', hours: '10am to 2pm' }, { day: 'Sunday', hours: 'Closed' }] },
@@ -889,7 +889,7 @@ export const ContactDetails = defineBlock({
       address: text({ max: 500 }),
       phone: text({ max: 30 }),
       email: z.email({ message: 'Use a valid email address.' }).optional(),
-      hours: z.array(z.object({ day: text({ max: 40, required: true }), hours: text({ max: 80, required: true }) }).strict()).min(1).max(14),
+      hours: z.array(z.object({ day: text({ max: 40, required: true }), hours: text({ max: 80, required: true }) }).strict()).min(1, { message: 'Add at least one row of opening hours, or leave them out.' }).max(14, { message: 'Show at most 14 rows of opening hours.' }).optional(),
       background: sectionBackground,
     })
     .strict(),
